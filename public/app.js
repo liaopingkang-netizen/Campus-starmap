@@ -594,6 +594,15 @@ async function runHarvest() {
   } catch (e) { toast('采集失败：' + e.message, 'err'); }
   btn.disabled = false; btn.textContent = '立即采集';
 }
+async function syncLibrary() {
+  const btn = $('#syncLibBtn'); if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  try {
+    const r = await api('/api/admin/sync-library', { method: 'POST' });
+    await afterAdminChange();
+    toast('同步完成：新增企业 ' + r.added + ' 家 / 岗位 ' + r.jobsAdded + ' 个，当前共 ' + r.total + ' 家', 'good');
+  } catch (e) { toast('同步失败：' + e.message, 'err'); }
+  if (btn) { btn.disabled = false; btn.textContent = '同步企业库'; }
+}
 function renderBulkBar() {
   const n = state.selected.size;
   $('#bulkBar').classList.toggle('on', n > 0);
@@ -948,6 +957,7 @@ function bindUI() {
   $('#importBtn').addEventListener('click', () => $('#importFile').click());
   $('#importFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importData(f); e.target.value = ''; });
   $('#exportBtn').addEventListener('click', exportData);
+  $('#syncLibBtn').addEventListener('click', () => showConfirm('同步企业库', '将把内置最新企业库中缺失的企业与岗位并入当前站点（仅新增，不覆盖你已编辑的内容，也不影响访问授权）。确定同步？', syncLibrary, '开始同步'));
   $('#resetBtn').addEventListener('click', () => showConfirm('重置初始数据', '将清除全部岗位修改（新增 / 编辑 / 上下架），恢复到初始收录数据。访问授权不受影响。确定重置？', async () => { try { await api('/api/admin/reset', { method: 'POST' }); state.selected.clear(); await afterAdminChange(); toast('已恢复初始数据', 'good'); } catch (e) { toast(e.message, 'err'); } }));
   $('#harvestRunBtn').addEventListener('click', runHarvest);
   $('#harvestRefreshBtn').addEventListener('click', async () => { await refreshAdmin(); toast('已刷新自动入库记录', 'good'); });

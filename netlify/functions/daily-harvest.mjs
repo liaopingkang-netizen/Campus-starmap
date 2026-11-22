@@ -8,8 +8,19 @@ import { getStore } from '@netlify/blobs';
 import { collectAll, mergeIntoDb } from '../../shared/harvester.js';
 import SEED from '../../shared/seed.json' with { type: 'json' };
 
+function openStore() {
+  try {
+    return getStore({ name: 'starmap', consistency: 'strong' });
+  } catch (e) {
+    const raw = process.env.NETLIFY_BLOBS_CONTEXT;
+    if (!raw) throw e;
+    const ctx = JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+    return getStore({ name: 'starmap', consistency: 'strong', siteID: ctx.siteID, token: ctx.token, edgeURL: ctx.edgeURL, uncachedEdgeURL: ctx.uncachedEdgeURL });
+  }
+}
+
 export default async (req) => {
-  const store = getStore({ name: 'starmap', consistency: 'strong' });
+  const store = openStore();
   let db = await store.get('db', { type: 'json' });
   if (!db || !db.companies) {
     db = { adminHash: null, adminSalt: null, companies: SEED.companies, requests: [], grants: [], sessions: {}, autoAdded: [], harvest: null, log: [], createdAt: Date.now() };

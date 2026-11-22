@@ -394,6 +394,24 @@ function createCore({ store, MAP, SEED }) {
     ctx.dirty = true;
     return json(200, { ok: true });
   });
+  // 企业库同步：将新种子企业按名称并入现有库，仅新增缺失企业及其岗位；不改动口令/授权/申请/已有企业。
+  route('POST', '/api/admin/sync-library', async (ctx) => {
+    const a = auth(ctx, 'admin'); if (a.err) return a.err;
+    const existingNames = new Set(ctx.db.companies.map(c => c.name));
+    let added = 0, jobsAdded = 0;
+    for (const sc of SEED.companies) {
+      if (existingNames.has(sc.name)) continue;
+      const co = JSON.parse(JSON.stringify(sc)); // 深拷贝，避免污染 SEED 常量
+      co.addedAt = now(); co.updatedAt = now();
+      co.jobs.forEach(j => { j.coId = co.id; j.addedAt = now(); j.updatedAt = now(); });
+      jobsAdded += co.jobs.length;
+      ctx.db.companies.push(co);
+      added++;
+    }
+    addLog(ctx.db, `同步企业库：新增企业 ${added} 家 / 岗位 ${jobsAdded} 个`);
+    ctx.dirty = true;
+    return json(200, { added, jobsAdded, total: ctx.db.companies.length });
+  });
   route('GET', '/api/admin/version', async (ctx) => {
     const a = auth(ctx, 'admin'); if (a.err) return a.err;
     return json(200, {
